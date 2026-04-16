@@ -1,0 +1,149 @@
+{
+  "name": "Local AI Email Auto-Responder",
+  "nodes": [
+    {
+      "parameters": {
+        "postImportAction": "active",
+        "updates": [
+          "unread"
+        ],
+        "options": {
+          "customEmailId": "IMAP_TRIGGER_MSG"
+        }
+      },
+      "id": "7649d8c4-1903-49ca-9f88-1830176840d2",
+      "name": "Email Read (IMAP)",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 1,
+      "position": [
+        400,
+        300
+      ],
+      "credentials": {
+        "imap": {
+          "id": "YOUR_IMAP_CREDENTIAL_ID",
+          "name": "IMAP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.from.address }}",
+              "operator": "notEqual",
+              "value2": "YOUR_EMAIL@EXAMPLE.COM"
+            },
+            {
+              "value1": "={{ !$json.subject.startsWith('Re: AI Auto-Reply') }}",
+              "value2": true
+            }
+          ]
+        },
+        "combineOperation": "all"
+      },
+      "id": "3127815d-893c-4976-9ed2-25e2e9c1d29d",
+      "name": "Is Normal Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        620,
+        300
+      ]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"llama3:8b\",\n  \"stream\": false,\n  \"prompt\": \"### System Instruction:\\nYou are an advanced local AI email assistant. Your task is to generate a professional, concise, and context-aware reply to the following email. \\n\\n### Context:\\nSender: {{ $node[\\\"Email Read (IMAP)\\\"].json[\\\"from\\\"][\\\"text\\\"] }}\\nSubject: {{ $node[\\\"Email Read (IMAP)\\\"].json[\\\"subject\\\"] }}\\n\\n### Email Body:\\n{{ $node[\\\"Email Read (IMAP)\\\"].json[\\\"text\\\"] }}\\n\\n### Task:\\nWrite ONLY the body of the reply. Do not include greetings like 'Dear' or signatures like 'Best regards'. Focus on directly answering the user's query or acknowledging their message. Keep it under 100 words.\"\n}",
+        "options": {}
+      },
+      "id": "38d5f30e-5494-4b95-8e7c-a49281e35a70",
+      "name": "AI Logic (Ollama)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        840,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "YOUR_EMAIL@EXAMPLE.COM",
+        "toEmail": "={{ $node[\"Email Read (IMAP)\"].json[\"from\"][\"address\"] }}",
+        "subject": "=Re: AI Auto-Reply: {{ $node[\"Email Read (IMAP)\"].json[\"subject\"] }}",
+        "text": "={{ $json.response }}",
+        "options": {
+          "appendAttribution": false,
+          "inReplyTo": "={{ $node[\"Email Read (IMAP)\"].json[\"messageId\"] }}"
+        }
+
+      },
+      "id": "4b5d2757-b08e-4a46-86d7-e8549cfdb301",
+      "name": "Send Reply (SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1060,
+        320
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "YOUR_SMTP_CREDENTIAL_ID",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Email Read (IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Is Normal Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Normal Email?": {
+      "main": [
+        [
+          {
+            "node": "AI Logic (Ollama)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+
+    "AI Logic (Ollama)": {
+      "main": [
+        [
+          {
+            "node": "Send Reply (SMTP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "hash": "...",
+  "id": "...",
+  "meta": {
+    "templateId": "...",
+    "instanceId": "..."
+  },
+  "tags": []
+}
